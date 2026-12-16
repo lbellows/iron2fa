@@ -41,7 +41,7 @@ export async function saveTextFile(name: string, text: string): Promise<void> {
   if (!dir.exists) dir.create();
   const file = new File(dir, name);
   file.create({ overwrite: true });
-  file.write(text);
+  file.writeSync(text);
   // Not deleted here: shareAsync returns when the share sheet closes, which is
   // before the chosen app has read the file. removeOldExports() cleans up.
   await Sharing.shareAsync(file.uri, { mimeType: 'application/json' });
