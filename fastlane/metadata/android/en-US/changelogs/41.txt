@@ -1,0 +1,1 @@
+Maintenance release. Updated to Expo SDK 58 and React Native 0.88, with security fixes in bundled libraries and build tooling. Nothing about the app itself has changed.
