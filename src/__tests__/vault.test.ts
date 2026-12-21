@@ -83,6 +83,19 @@ describe('vault', () => {
     await expect(vault.openWithDeviceKey()).rejects.toBeInstanceOf(vault.VaultUnreadable);
   });
 
+  it('remembers the choice of no passphrase and reopens without one', async () => {
+    expect(await vault.vaultKind()).toBe('none');
+    const { session } = await vault.createWithDeviceKey();
+    expect(await vault.vaultKind()).toBe('device');
+    await vault.save(session, [totp, steam]);
+    expect((await vault.openWithDeviceKey()).accounts).toEqual([totp, steam]);
+  });
+
+  it('marks a passphrase vault so it is asked for', async () => {
+    await vault.createWithPassphrase('correct horse');
+    expect(await vault.vaultKind()).toBe('passphrase');
+  });
+
   it('tells a wrong passphrase from a vault with no salt', async () => {
     const { session } = await vault.createWithPassphrase('correct horse');
     await vault.save(session, [totp, steam]);

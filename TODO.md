@@ -52,5 +52,5 @@ Security gaps found by comparing Iron2FA with Proton Authenticator's source
 
 For reference, so these are not re-litigated: no `INTERNET` permission on
 Android, `allowBackup="false"`, AES-256-GCM with the key in the Keystore,
-desktop vault always passphrase-derived, Electron window sandboxed with
+desktop vault passphrase-derived when the user sets one (optional; without one the key sits beside the blob), Electron window sandboxed with
 context isolation, navigation and new windows denied.

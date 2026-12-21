@@ -8,7 +8,9 @@ Linux desktop build of the same code. Written with Expo (TypeScript).
   password-protected. Its own backups are a separate format that keeps every
   account exactly as held; Proton cannot read them.
 - **Encrypted at rest.** AES-256-GCM. On Android the key lives in the Android
-  Keystore; on the desktop it is derived from a passphrase with Argon2id.
+  Keystore. On the desktop the passphrase is optional: without one the key is
+  stored beside the vault in `~/.config/Iron2FA`, protected only by file
+  permissions; with one it is derived with Argon2id and asked for at every start.
 
 ## Install
 

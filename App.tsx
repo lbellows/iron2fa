@@ -39,7 +39,9 @@ export default function App() {
   const start = useCallback(async () => {
     setPhase('loading');
     try {
-      if (vault.usesPassphrase) setPhase((await vault.vaultExists()) ? 'locked' : 'create');
+      const kind = await vault.vaultKind();
+      if (kind === 'passphrase') setPhase('locked');
+      else if (kind === 'none' && vault.offersPassphrase) setPhase('create');
       else opened(await vault.openWithDeviceKey());
     } catch (e) {
       failed(e);
@@ -85,7 +87,9 @@ export default function App() {
 
   let content: React.ReactNode = null;
   if (phase === 'create') {
-    content = <Unlock creating onSubmit={async (p) => opened(await vault.createWithPassphrase(p))} />;
+    content = (
+      <Unlock creating onSubmit={async (p) => opened(await (p ? vault.createWithPassphrase(p) : vault.createWithDeviceKey()))} />
+    );
   } else if (phase === 'locked') {
     content = (
       <Unlock
@@ -162,7 +166,7 @@ export default function App() {
           onEdit={(id) => setScreen({ name: 'edit', id })}
           onTransfer={() => setScreen({ name: 'transfer' })}
           onLock={
-            vault.usesPassphrase
+            session?.salt
               ? () => {
                   setSession(null);
                   setAccounts([]);

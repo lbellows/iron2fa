@@ -4,8 +4,10 @@
  *
  *   Android  a random key held in the Android Keystore via expo-secure-store,
  *            so the vault opens without a prompt and is useless off the device.
- *   Desktop  a key derived from a passphrase with Argon2id, because a desktop
- *            has no equivalent of the Keystore that every install can rely on.
+ *   Desktop  by default a random key kept in localStorage beside the blob: no
+ *            prompt, but anyone who can read ~/.config/Iron2FA can read the
+ *            accounts. Optionally a key derived from a passphrase with Argon2id
+ *            instead; such a vault stores its salt, which is how it is told apart.
  *
  * The plaintext is the account list as JSON (blob version 2). Version 1 held a
  * Proton Authenticator export instead, which cannot represent every account:
@@ -24,7 +26,20 @@ const BLOB_KEY = 'iron2fa.vault.v1';
 const SECURE_KEY = 'iron2fa.vaultkey.v1';
 const AAD = 'iron2fa.vault.v1';
 
-export const usesPassphrase = Platform.OS === 'web';
+/** The desktop build, where a passphrase is offered and the device key lives in localStorage. */
+export const offersPassphrase = Platform.OS === 'web';
+
+const deviceKey = offersPassphrase
+  ? {
+      get: () => AsyncStorage.getItem(SECURE_KEY),
+      set: (v: string) => AsyncStorage.setItem(SECURE_KEY, v),
+      remove: () => AsyncStorage.removeItem(SECURE_KEY),
+    }
+  : {
+      get: () => SecureStore.getItemAsync(SECURE_KEY),
+      set: (v: string) => SecureStore.setItemAsync(SECURE_KEY, v),
+      remove: () => SecureStore.deleteItemAsync(SECURE_KEY),
+    };
 
 export interface Session {
   key: Uint8Array;
@@ -84,8 +99,10 @@ async function decrypt(session: Session, blob: Blob, wrongKey: Error): Promise<A
   return accounts;
 }
 
-export async function vaultExists(): Promise<boolean> {
-  return (await AsyncStorage.getItem(BLOB_KEY)) !== null;
+/** What the saved vault needs to open: nothing saved yet, a passphrase, or the device key. */
+export async function vaultKind(): Promise<'none' | 'passphrase' | 'device'> {
+  const blob = await readBlob();
+  return !blob ? 'none' : blob.salt ? 'passphrase' : 'device';
 }
 
 export async function save(session: Session, accounts: Account[]): Promise<void> {
@@ -97,13 +114,13 @@ export async function save(session: Session, accounts: Account[]): Promise<void>
   await AsyncStorage.setItem(BLOB_KEY, JSON.stringify(blob));
 }
 
-/** Android: open the vault with the Keystore-held key, creating both on first run. */
+/** Open the vault with the device key, creating the key on first run. */
 export async function openWithDeviceKey(): Promise<{ session: Session; accounts: Account[] }> {
   const blob = await readBlob();
-  const stored = await SecureStore.getItemAsync(SECURE_KEY);
+  const stored = await deviceKey.get();
   if (!blob) {
     const key = stored ? b64decode(stored) : randomBytes(32);
-    if (!stored) await SecureStore.setItemAsync(SECURE_KEY, b64encode(key));
+    if (!stored) await deviceKey.set(b64encode(key));
     return { session: { key }, accounts: [] };
   }
   if (!stored) throw new VaultUnreadable();
@@ -111,7 +128,14 @@ export async function openWithDeviceKey(): Promise<{ session: Session; accounts:
   return { session, accounts: await decrypt(session, blob, new VaultUnreadable()) };
 }
 
-/** Desktop, first run. */
+/** Desktop, first run without a passphrase. Saved at once so the choice is not asked again. */
+export async function createWithDeviceKey(): Promise<{ session: Session; accounts: Account[] }> {
+  const opened = await openWithDeviceKey();
+  await save(opened.session, []);
+  return opened;
+}
+
+/** Desktop, first run with a passphrase. */
 export async function createWithPassphrase(passphrase: string): Promise<{ session: Session; accounts: Account[] }> {
   const salt = randomBytes(16);
   const session = { key: await deriveKey(passphrase, salt), salt };
@@ -119,7 +143,7 @@ export async function createWithPassphrase(passphrase: string): Promise<{ sessio
   return { session, accounts: [] };
 }
 
-/** Desktop, every later run. */
+/** Desktop, every later run of a passphrase vault. */
 export async function unlockWithPassphrase(passphrase: string): Promise<{ session: Session; accounts: Account[] }> {
   const blob = await readBlob();
   if (!blob?.salt) throw new VaultUnreadable();
@@ -131,5 +155,5 @@ export async function unlockWithPassphrase(passphrase: string): Promise<{ sessio
 /** Delete everything. Only reachable from the screen shown when the vault will not open. */
 export async function destroy(): Promise<void> {
   await AsyncStorage.removeItem(BLOB_KEY);
-  if (!usesPassphrase) await SecureStore.deleteItemAsync(SECURE_KEY);
+  await deviceKey.remove();
 }
