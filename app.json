@@ -2,7 +2,7 @@
   "expo": {
     "name": "Iron2FA",
     "slug": "iron2fa",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
         "backgroundColor": "#14161a"
       },
       "package": "com.irondeveloper.iron2fa",
-      "versionCode": 4,
+      "versionCode": 5,
       "allowBackup": false,
       "permissions": [],
       "blockedPermissions": [
